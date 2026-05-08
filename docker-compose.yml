@@ -1,0 +1,61 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clickcome-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clickcome}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clickcome}
+      POSTGRES_DB: ${POSTGRES_DB:-clickcome}
+    ports:
+      - "5432:5432"
+    volumes:
+      - clickcome_pg:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: clickcome-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - clickcome_redis:/data
+
+  backend:
+    build: ./backend
+    container_name: clickcome-backend
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clickcome}:${POSTGRES_PASSWORD:-clickcome}@postgres:5432/${POSTGRES_DB:-clickcome}?schema=public
+      REDIS_URL: redis://redis:6379
+      PORT: 3333
+      NODE_ENV: production
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh}
+      JWT_ACCESS_EXPIRES: 15m
+      JWT_REFRESH_EXPIRES: 7d
+      CORS_ORIGINS: http://localhost:5173
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "3333:3333"
+    volumes:
+      - clickcome_uploads:/app/uploads
+
+  frontend:
+    build: ./frontend
+    container_name: clickcome-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  clickcome_pg:
+  clickcome_redis:
+  clickcome_uploads:
